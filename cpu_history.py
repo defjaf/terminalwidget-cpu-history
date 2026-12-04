@@ -93,7 +93,7 @@ def core_loads(prev, cur, combined=False):
 # Tiny PNG writer
 # --------------------------------------------------------------------------
 def png_bytes(width, height, rows):
-    """rows: iterable of `height` bytes objects, each width*3 RGB bytes."""
+    """rows: iterable of `height` bytes objects, each width*4 RGBA bytes."""
     raw = b"".join(b"\x00" + r for r in rows)
 
     def chunk(tag, data):
@@ -101,14 +101,14 @@ def png_bytes(width, height, rows):
         return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
     return (b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(raw, 6))
             + chunk(b"IEND", b""))
 
 
-def hex_rgb(s):
+def hex_rgba(s, alpha=255):
     s = s.lstrip("#")
-    return bytes(int(s[i:i + 2], 16) for i in (0, 2, 4))
+    return bytes([int(s[i:i + 2], 16) for i in (0, 2, 4)] + [alpha])
 
 
 # --------------------------------------------------------------------------
@@ -130,15 +130,27 @@ def auto_grid(n, width, height, target_aspect=1.0):
 
 class Renderer:
     def __init__(self, ncpu, width, height, cols, rows, gap, bar_px,
-                 bg, frame, sys_col, usr_col, order):
+                 bg, frame, sys_col, usr_col, order, transparent=True,
+                 system_alpha=1.0, divider=0):
         self.w, self.h = width, height
         self.ncpu = ncpu
         if not cols or not rows:
             cols, rows = auto_grid(ncpu, width, height)
         self.cols, self.rows = cols, rows
         self.gap, self.bar = gap, bar_px
-        self.bg, self.frame = hex_rgb(bg), hex_rgb(frame)
-        self.sys_c, self.usr_c = hex_rgb(sys_col), hex_rgb(usr_col)
+        # The background is fully transparent by default: when a desktop widget
+        # is in the background, macOS draws it monochrome and turns every
+        # opaque pixel into a flat light fill, so an opaque black background
+        # makes the whole widget a blank light square. (The widget's own
+        # background, set with --bg, still shows black in full colour.)
+        self.bg = hex_rgba(bg, 0 if transparent else 255)
+        self.frame = hex_rgba(frame)
+        self.draw_frame = frame.lstrip("#").lower() != bg.lstrip("#").lower()
+        # In the background (monochrome) style only opacity survives, so a
+        # partly transparent system bar is how red and green stay distinct.
+        self.sys_c = hex_rgba(sys_col, int(round(255 * system_alpha)))
+        self.usr_c = hex_rgba(usr_col)
+        self.divider = divider  # transparent rows between system and user bars
         self.order = order  # list of core indices in display order
         # panel rectangles (x0, y0, w, h) in pixels; inner area excludes 1px frame
         self.panels = []
@@ -163,12 +175,12 @@ class Renderer:
         for slot, core in enumerate(self.order):
             x0, y0, pw, ph = self.panels[slot]
             # 1px frame
-            if fr != bg:
-                fb[y0][x0 * 3:(x0 + pw) * 3] = fr * pw
-                fb[y0 + ph - 1][x0 * 3:(x0 + pw) * 3] = fr * pw
+            if self.draw_frame:
+                fb[y0][x0 * 4:(x0 + pw) * 4] = fr * pw
+                fb[y0 + ph - 1][x0 * 4:(x0 + pw) * 4] = fr * pw
                 for y in range(y0, y0 + ph):
-                    fb[y][x0 * 3:x0 * 3 + 3] = fr
-                    fb[y][(x0 + pw - 1) * 3:(x0 + pw) * 3] = fr
+                    fb[y][x0 * 4:x0 * 4 + 4] = fr
+                    fb[y][(x0 + pw - 1) * 4:(x0 + pw) * 4] = fr
             ix0, iy0, iw, ih = x0 + 1, y0 + 1, pw - 2, ph - 2
             n = min(len(samples), iw // self.bar)
             # newest sample at the right edge
@@ -181,9 +193,14 @@ class Renderer:
                 xr = ix0 + iw - (j + 1) * self.bar
                 seg_s = self.sys_c * self.bar
                 seg_u = self.usr_c * self.bar
-                a, b = xr * 3, (xr + self.bar) * 3
+                a, b = xr * 4, (xr + self.bar) * 4
                 ybot = iy0 + ih  # exclusive
-                for y in range(ybot - hs, ybot):
+                # leave a transparent divider at the top of the system bar when
+                # a user bar sits on it (only if some red is left below it)
+                top_s = ybot - hs
+                if hu and hs > self.divider:
+                    top_s += self.divider
+                for y in range(top_s, ybot):
                     fb[y][a:b] = seg_s
                 for y in range(ybot - hs - hu, ybot - hs):
                     fb[y][a:b] = seg_u
@@ -232,8 +249,18 @@ def main():
     ap.add_argument("--perf-first", action="store_true",
                     help="show performance cores before efficiency cores (Apple silicon)")
     ap.add_argument("--bg", default="000000")
+    ap.add_argument("--divider", type=int, default=0,
+                    help="pixel gap between the system and user parts of each bar "
+                         "(another way to tell them apart in the background)")
+    ap.add_argument("--opaque", action="store_true",
+                    help="paint the background into the image (shows as a blank "
+                         "light square when the desktop widget is in the background)")
     ap.add_argument("--frame", default="3a3a3a", help="panel border colour (= bg to hide)")
     ap.add_argument("--system-color", default="ff2a1f")
+    ap.add_argument("--system-alpha", type=float, default=0.75,
+                    help="opacity of the system (red) bars, 0-1 (default 0.75). Keeps "
+                         "system and user time distinct when the desktop widget is "
+                         "in the background; also darkens the red in full colour")
     ap.add_argument("--user-color", default="2ee62e")
     ap.add_argument("--once", action="store_true",
                     help="sample for a few seconds, render once, exit")
@@ -258,7 +285,10 @@ def main():
             pass
 
     rend = Renderer(ncpu, W, H, args.cols, args.rows, gap, bar, args.bg, args.frame,
-                    args.system_color, args.user_color, order)
+                    args.system_color, args.user_color, order,
+                    transparent=not args.opaque,
+                    system_alpha=max(0.0, min(1.0, args.system_alpha)),
+                    divider=max(0, args.divider))
     history = deque(maxlen=rend.max_samples)
     cli = find_cli()
 
