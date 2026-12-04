@@ -9,6 +9,12 @@ Each core gets its own panel on a black background. Time runs left to right, wit
 - **red** is system (kernel) time, drawn at the bottom
 - **green** is user and nice time, stacked on top
 
+With `--combined` it draws a single panel for the whole machine, like the dock icon itself. That panel shows total CPU: time summed over all cores, so the top of the panel means every core is fully busy. For the closest match to the dock icon, use a small square widget with wider bars and no border:
+
+```bash
+./install.sh --combined --size small --bar 6 --frame 000000
+```
+
 ## How it works
 
 TerminalWidget has no plugin format. You place a widget, give it a *target name*, and send it content with the `terminal-widget` command-line tool. Its built-in charts can't draw one stacked panel per core, so `cpu_history.py` draws the picture itself and sends it as an image:
@@ -55,6 +61,7 @@ To change options, run `./install.sh` again with the new options. To remove it:
 | `--scale N` | `2` | Pixels per point |
 | `--sample SECS` | `1` | Seconds between CPU samples |
 | `--push SECS` | `5` | Seconds between widget updates |
+| `--combined` | off | One panel showing total CPU across all cores, like the dock icon |
 | `--cols N`, `--rows N` | auto | Grid layout of core panels |
 | `--bar PX` | `--scale` | Pixel width of one sample |
 | `--gap PX` | `--scale` | Gap between panels |

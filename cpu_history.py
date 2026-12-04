@@ -9,7 +9,8 @@ and pushes it to a TerminalWidget target:
 
     terminal-widget --target cpu --image - --fullsize --background
 
-Each core gets its own little panel; time runs left→right (newest at the
+Each core gets its own little panel (or, with --combined, one panel for the
+whole machine); time runs left→right (newest at the
 right edge), red = system time (bottom), green = user+nice time (stacked on top),
 black background — just like the dock icon.
 
@@ -67,18 +68,25 @@ def cpu_ticks():
         _libc.vm_deallocate(_TASK_SELF, addr, count.value * ctypes.sizeof(ctypes.c_uint))
 
 
-def core_loads(prev, cur):
-    """(system_frac, user_frac) per core between two tick snapshots."""
-    out = []
-    for p, c in zip(prev, cur):
-        d = [(c[i] - p[i]) & 0xFFFFFFFF for i in range(4)]  # handle wrap
-        total = sum(d)
-        if total == 0:
-            out.append((0.0, 0.0))
-        else:
-            out.append((d[CPU_STATE_SYSTEM] / total,
-                        (d[CPU_STATE_USER] + d[CPU_STATE_NICE]) / total))
-    return out
+def _fractions(d):
+    total = sum(d)
+    if total == 0:
+        return (0.0, 0.0)
+    return (d[CPU_STATE_SYSTEM] / total,
+            (d[CPU_STATE_USER] + d[CPU_STATE_NICE]) / total)
+
+
+def core_loads(prev, cur, combined=False):
+    """(system_frac, user_frac) per core between two tick snapshots.
+
+    With combined=True, return a single-element list with the load of the
+    whole machine: ticks summed over all cores, so 100% = every core busy.
+    """
+    deltas = [[(c[i] - p[i]) & 0xFFFFFFFF for i in range(4)]  # handle wrap
+              for p, c in zip(prev, cur)]
+    if combined:
+        return [_fractions([sum(d[i] for d in deltas) for i in range(4)])]
+    return [_fractions(d) for d in deltas]
 
 
 # --------------------------------------------------------------------------
@@ -218,6 +226,9 @@ def main():
     ap.add_argument("--bar", type=int, default=0,
                     help="pixel width of one sample (default: --scale)")
     ap.add_argument("--gap", type=int, default=0, help="pixel gap between panels (default: --scale)")
+    ap.add_argument("--combined", action="store_true",
+                    help="one panel showing total CPU across all cores "
+                         "(like the Activity Monitor dock icon)")
     ap.add_argument("--perf-first", action="store_true",
                     help="show performance cores before efficiency cores (Apple silicon)")
     ap.add_argument("--bg", default="000000")
@@ -235,9 +246,9 @@ def main():
     gap = args.gap if args.gap else args.scale
 
     prev = cpu_ticks()
-    ncpu = len(prev)
+    ncpu = 1 if args.combined else len(prev)
     order = list(range(ncpu))
-    if args.perf_first:
+    if args.perf_first and not args.combined:
         try:
             ecores = int(subprocess.check_output(
                 ["sysctl", "-n", "hw.perflevel1.logicalcpu"]).strip())
@@ -258,8 +269,13 @@ def main():
                 f.write(png)
             os.replace(tmp, args.output)
             return
+        # Each push replaces the whole payload, so the widget's own background
+        # would reset to the system theme (light, in light mode). WidgetKit
+        # briefly shows that background while it swaps images, which looks
+        # like a flash; painting it the same colour as the graph hides it.
         r = subprocess.run([cli, "--target", args.target, "--image", "-",
-                            "--fullsize", "--background"],
+                            "--fullsize", "--bg", args.bg, "--theme", "dark",
+                            "--background-mode"],
                            input=png, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         if r.returncode != 0:
             sys.stderr.write("terminal-widget failed (%d): %s\n"
@@ -269,7 +285,7 @@ def main():
         for _ in range(rend.max_samples if args.output else 5):
             time.sleep(min(args.sample, 0.05) if args.output else args.sample)
             cur = cpu_ticks()
-            history.append(core_loads(prev, cur))
+            history.append(core_loads(prev, cur, args.combined))
             prev = cur
         emit(rend.render(history))
         return
@@ -280,7 +296,7 @@ def main():
         next_t += args.sample
         time.sleep(max(0.0, next_t - time.monotonic()))
         cur = cpu_ticks()
-        history.append(core_loads(prev, cur))
+        history.append(core_loads(prev, cur, args.combined))
         prev = cur
         now = time.monotonic()
         if now - last_push >= args.push:
