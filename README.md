@@ -70,7 +70,7 @@ To change options, run `./install.sh` again with the new options. To remove it:
 | `--perf-first` | off | On Apple silicon, show performance cores before efficiency cores |
 | `--bg`, `--frame` | `000000`, `3a3a3a` | Background and panel-border colours (set `--frame` equal to `--bg` to hide borders) |
 | `--system-color`, `--user-color` | `ff2a1f`, `2ee62e` | Bar colours |
-| `--system-alpha A` | `0.75` | Opacity of the system bars (0–1); see below |
+| `--system-alpha A` | `0.85` | Opacity of the system bars (0–1); see below |
 | `--divider PX` | `0` | Transparent gap between the system and user parts of each bar; see below |
 | `--opaque` | off | Paint the background into the image (the widget goes blank in the background; see below) |
 | `--once` | | Sample briefly, draw one frame, exit |
@@ -85,7 +85,7 @@ To try a frame without the widget:
 ## Limitations
 
 - **It isn't real-time.** macOS limits how often widgets can redraw, so the widget updates every few seconds at best, not every second like the dock icon. Setting `--push` lower than 5 may not make it update any faster.
-- **In the background, the widget is single-colour.** When another app is in front, macOS draws desktop widgets in a faded, single-colour style where only each pixel's opacity counts. So the image has a transparent background (an opaque one turns the whole widget into a blank light square), and the system bars are partly transparent (75% opaque) so they stay a little distinct from the user bars. That also makes the red a little darker in full colour. Lower `--system-alpha` gives more contrast in the background but a browner red; `--system-alpha 1` gives the bright red, but red and green then look the same in the background. `--divider 4` instead leaves a thin gap where the two meet.
+- **In the background, the widget is single-colour.** When another app is in front, macOS draws desktop widgets in a faded, single-colour style where only each pixel's opacity counts. So the image has a transparent background (an opaque one turns the whole widget into a blank light square), and the system bars are partly transparent (85% opaque) so they stay a little distinct from the user bars. That also makes the red slightly darker in full colour. Lower `--system-alpha` gives more contrast in the background but a browner red; `--system-alpha 1` gives the bright red, but red and green then look the same in the background. `--divider 4` instead leaves a thin gap where the two meet.
 - **The core order is the kernel's.** On Apple silicon the efficiency cores usually come first; `--perf-first` moves them to the end.
 - Widget pixel sizes are approximate. If the image looks cropped or letterboxed, adjust `--size`, `--cols` and `--rows`.
 

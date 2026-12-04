@@ -257,8 +257,8 @@ def main():
                          "light square when the desktop widget is in the background)")
     ap.add_argument("--frame", default="3a3a3a", help="panel border colour (= bg to hide)")
     ap.add_argument("--system-color", default="ff2a1f")
-    ap.add_argument("--system-alpha", type=float, default=0.75,
-                    help="opacity of the system (red) bars, 0-1 (default 0.75). Keeps "
+    ap.add_argument("--system-alpha", type=float, default=0.85,
+                    help="opacity of the system (red) bars, 0-1 (default 0.85). Keeps "
                          "system and user time distinct when the desktop widget is "
                          "in the background; also darkens the red in full colour")
     ap.add_argument("--user-color", default="2ee62e")
