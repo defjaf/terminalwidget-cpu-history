@@ -15,6 +15,8 @@ With `--combined` it draws a single panel for the whole machine, like the dock i
 ./install.sh --combined --size small --bar 6 --frame 000000
 ```
 
+![Single-panel render: about a minute of total CPU history](docs/screenshot-combined.png)
+
 ## How it works
 
 TerminalWidget has no plugin format. You place a widget, give it a *target name*, and send it content with the `terminal-widget` command-line tool. Its built-in charts can't draw one stacked panel per core, so `cpu_history.py` draws the picture itself and sends it as an image:
