@@ -262,6 +262,9 @@ def main():
                          "system and user time distinct when the desktop widget is "
                          "in the background; also darkens the red in full colour")
     ap.add_argument("--user-color", default="2ee62e")
+    ap.add_argument("--open-app", default="com.apple.ActivityMonitor", metavar="BUNDLE_ID",
+                    help="app to open when the widget is clicked (default: Activity "
+                         "Monitor; \"\" for no click action)")
     ap.add_argument("--once", action="store_true",
                     help="sample for a few seconds, render once, exit")
     ap.add_argument("-o", "--output", help="write PNG here instead of pushing to the widget")
@@ -303,9 +306,16 @@ def main():
         # would reset to the system theme (light, in light mode). WidgetKit
         # briefly shows that background while it swaps images, which looks
         # like a flash; painting it the same colour as the graph hides it.
-        r = subprocess.run([cli, "--target", args.target, "--image", "-",
-                            "--fullsize", "--bg", args.bg, "--theme", "dark",
-                            "--background-mode"],
+        cmd = [cli, "--target", args.target, "--image", "-",
+               "--fullsize", "--bg", args.bg, "--theme", "dark",
+               "--background-mode"]
+        # clicking the widget opens this app (TerminalWidget keeps the action
+        # until it is changed, so with --open-app "" any old action is cleared)
+        if args.open_app:
+            cmd += ["--action-kind", "open-app", "--action-value", args.open_app]
+        else:
+            cmd += ["--clear-action"]
+        r = subprocess.run(cmd,
                            input=png, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         if r.returncode != 0:
             sys.stderr.write("terminal-widget failed (%d): %s\n"

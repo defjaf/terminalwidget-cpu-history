@@ -73,6 +73,7 @@ To change options, run `./install.sh` again with the new options. To remove it:
 | `--system-alpha A` | `0.85` | Opacity of the system bars (0–1); see below |
 | `--divider PX` | `0` | Transparent gap between the system and user parts of each bar; see below |
 | `--opaque` | off | Paint the background into the image (the widget goes blank in the background; see below) |
+| `--open-app BUNDLE_ID` | `com.apple.ActivityMonitor` | App to open when the widget is clicked; `""` for no click action |
 | `--once` | | Sample briefly, draw one frame, exit |
 | `-o FILE` | | Write the PNG to a file instead of sending it |
 
