@@ -30,6 +30,8 @@ import time
 import zlib
 from collections import deque
 
+__version__ = "1.0.0"
+
 # --------------------------------------------------------------------------
 # Per-core CPU ticks via Mach
 # --------------------------------------------------------------------------
@@ -232,6 +234,7 @@ def find_cli():
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version="%(prog)s " + __version__)
     ap.add_argument("--target", default="cpu", help="TerminalWidget target name (default: cpu)")
     ap.add_argument("--size", choices=sorted(WIDGET_SIZES), default="medium")
     ap.add_argument("--scale", type=int, default=2, help="pixels per point (default 2)")
